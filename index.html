@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CleanSpace AI - Classroom Monitor</title>
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --card: #ffffff;
+      --text: #1a202c;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --gray: #808080;
+      --occupied: #c83232;
+      --empty: #289650;
+      --accent: #2563eb;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Sans-Serif, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .dashboard {
+      width: 100%;
+      max-width: 580px;
+      background: var(--card);
+      border-radius: 14px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.1);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .header {
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .header h1 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .mode-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    .mode-badge.demo {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+
+    .status-panel {
+      background: var(--gray);
+      color: #ffffff;
+      padding: 42px 20px;
+      text-align: center;
+      transition: background-color 0.25s ease;
+    }
+
+    .status-panel.occupied {
+      background: var(--occupied);
+    }
+
+    .status-panel.empty {
+      background: var(--empty);
+    }
+
+    .status-label {
+      font-size: clamp(34px, 7vw, 48px);
+      font-weight: 800;
+      letter-spacing: 0.03em;
+    }
+
+    .status-sub {
+      margin-top: 8px;
+      font-size: 13px;
+      opacity: 0.9;
+      min-height: 18px;
+    }
+
+    .info-grid {
+      padding: 16px 22px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      font-size: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 4px 0;
+    }
+
+    .info-key {
+      color: var(--muted);
+    }
+
+    .info-val {
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .controls {
+      padding: 14px 22px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .endpoint-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .endpoint-row input {
+      flex: 1;
+      min-width: 190px;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    button {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover {
+      background: #f1f5f9;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.primary:hover {
+      background: #1d4ed8;
+    }
+
+    .demo-controls {
+      display: none;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .demo-controls.visible {
+      display: flex;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .log-section {
+      padding: 14px 22px 18px;
+    }
+
+    .log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+
+    .log-header h2 {
+      font-size: 14px;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .log-table-wrap {
+      max-height: 170px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+
+    th {
+      background: #f8fafc;
+      color: var(--muted);
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .pill.occupied {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .pill.empty {
+      background: #dcfce7;
+      color: #166534;
+    }
+  </style>
+</head>
+<body>
+  <main class="dashboard">
+    <header class="header">
+      <h1>CleanSpace AI &nbsp;|&nbsp; Classroom 1</h1>
+      <span id="modeBadge" class="mode-badge">LIVE DEVICE</span>
+    </header>
+
+    <section id="statusPanel" class="status-panel">
+      <div id="statusLabel" class="status-label">CONNECTING...</div>
+      <div id="statusSub" class="status-sub">Polling device status...</div>
+    </section>
+
+    <section class="info-grid">
+      <div class="info-row">
+        <span class="info-key">Motion right now:</span>
+        <span id="motionVal" class="info-val">-</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Occupied time today:</span>
+        <span id="occupiedTimeVal" class="info-val">0:00:00</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Times occupied today:</span>
+        <span id="timesVal" class="info-val">0</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Last used:</span>
+        <span id="lastUsedVal" class="info-val">-</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Last update:</span>
+        <span id="updatedVal" class="info-val">-</span>
+      </div>
+    </section>
+
+    <section class="controls">
+      <div class="endpoint-row">
+        <input id="endpointInput" type="url" value="http://192.168.4.1/status" aria-label="Sensor endpoint URL" />
+        <button id="saveEndpointBtn" type="button">Apply URL</button>
+        <button id="toggleModeBtn" type="button" class="primary">Switch to Demo Mode</button>
+      </div>
+
+      <div id="demoControls" class="demo-controls">
+        <button id="simOccupiedBtn" type="button">Simulate OCCUPIED</button>
+        <button id="simEmptyBtn" type="button">Simulate EMPTY</button>
+        <button id="simMotionBtn" type="button">Toggle Motion</button>
+        <button id="simAutoBtn" type="button">Auto Cycle: ON</button>
+      </div>
+
+      <p id="connectionHint" class="hint">
+        Polls <code>http://192.168.4.1/status</code> every 1s just like <code>CleanSpaceDashboard.java</code>.
+        If opened over HTTPS or away from the classroom Wi-Fi, switch to <strong>Demo Mode</strong> or point to an HTTPS tunnel URL.
+      </p>
+    </section>
+
+    <section class="log-section">
+      <div class="log-header">
+        <h2>Occupancy Log (cleanspace_log.csv)</h2>
+        <button id="downloadCsvBtn" type="button">Download CSV</button>
+      </div>
+      <div class="log-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Time</th>
+              <th>State</th>
+            </tr>
+          </thead>
+          <tbody id="logBody">
+            <tr><td colspan="3" style="color: #64748b;">Loading cleanspace_log.csv...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const statusPanel = document.getElementById("statusPanel");
+    const statusLabel = document.getElementById("statusLabel");
+    const statusSub = document.getElementById("statusSub");
+    const motionVal = document.getElementById("motionVal");
+    const occupiedTimeVal = document.getElementById("occupiedTimeVal");
+    const timesVal = document.getElementById("timesVal");
+    const lastUsedVal = document.getElementById("lastUsedVal");
+    const updatedVal = document.getElementById("updatedVal");
+
+    const modeBadge = document.getElementById("modeBadge");
+    const endpointInput = document.getElementById("endpointInput");
+    const saveEndpointBtn = document.getElementById("saveEndpointBtn");
+    const toggleModeBtn = document.getElementById("toggleModeBtn");
+    const demoControls = document.getElementById("demoControls");
+    const simOccupiedBtn = document.getElementById("simOccupiedBtn");
+    const simEmptyBtn = document.getElementById("simEmptyBtn");
+    const simMotionBtn = document.getElementById("simMotionBtn");
+    const simAutoBtn = document.getElementById("simAutoBtn");
+    const connectionHint = document.getElementById("connectionHint");
+    const logBody = document.getElementById("logBody");
+    const downloadCsvBtn = document.getElementById("downloadCsvBtn");
+
+    let endpointUrl = localStorage.getItem("cleanspace_endpoint") || "http://192.168.4.1/status";
+    endpointInput.value = endpointUrl;
+
+    let demoMode = false;
+    let demoOccupied = false;
+    let demoMotion = false;
+    let demoAuto = true;
+    let demoTick = 0;
+
+    let lastOccupied = null;
+    let occupiedSeconds = 0;
+    let timesOccupied = 0;
+    let lastUsed = "-";
+    let todayKey = formatDate(new Date());
+    const logRows = [];
+
+    function pad(n) {
+      return String(n).padStart(2, "0");
+    }
+
+    function formatDate(d) {
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function formatTime(d) {
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function formatDuration(totalSec) {
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      return `${h}:${pad(m)}:${pad(s)}`;
+    }
+
+    function renderLogTable() {
+      if (logRows.length === 0) {
+        logBody.innerHTML = '<tr><td colspan="3" style="color: #64748b;">No log entries yet.</td></tr>';
+        return;
+      }
+      const recentFirst = [...logRows].reverse();
+      logBody.innerHTML = recentFirst.map((row) => {
+        const cls = row.state === "OCCUPIED" ? "occupied" : "empty";
+        return `<tr>
+          <td>${row.date}</td>
+          <td>${row.time}</td>
+          <td><span class="pill ${cls}">${row.state}</span></td>
+        </tr>`;
+      }).join("");
+    }
+
+    function appendLog(state) {
+      const now = new Date();
+      logRows.push({
+        date: formatDate(now),
+        time: formatTime(now),
+        state
+      });
+      renderLogTable();
+    }
+
+    function showStatus(occupied, motion) {
+      const now = new Date();
+      const nowDate = formatDate(now);
+      if (nowDate !== todayKey) {
+        todayKey = nowDate;
+        occupiedSeconds = 0;
+        timesOccupied = 0;
+      }
+
+      if (lastOccupied === null || lastOccupied !== occupied) {
+        if (occupied) {
+          timesOccupied++;
+        } else if (lastOccupied !== null) {
+          lastUsed = formatTime(now);
+        }
+        appendLog(occupied ? "OCCUPIED" : "EMPTY");
+        lastOccupied = occupied;
+      }
+
+      if (occupied) {
+        occupiedSeconds++;
+        statusPanel.className = "status-panel occupied";
+        statusLabel.textContent = "OCCUPIED";
+      } else {
+        statusPanel.className = "status-panel empty";
+        statusLabel.textContent = "EMPTY";
+      }
+
+      statusSub.textContent = demoMode ? "Simulated sensor stream active" : `Connected to ${endpointUrl}`;
+      motionVal.textContent = motion ? "YES" : "no";
+      occupiedTimeVal.textContent = formatDuration(occupiedSeconds);
+      timesVal.textContent = String(timesOccupied);
+      lastUsedVal.textContent = occupied ? "in use now" : lastUsed;
+      updatedVal.textContent = formatTime(now);
+    }
+
+    function showOffline(reason) {
+      statusPanel.className = "status-panel";
+      statusLabel.textContent = "NO SIGNAL";
+      statusSub.textContent = reason;
+      motionVal.textContent = "-";
+    }
+
+    function updateModeUI() {
+      modeBadge.textContent = demoMode ? "DEMO MODE" : "LIVE DEVICE";
+      modeBadge.classList.toggle("demo", demoMode);
+      toggleModeBtn.textContent = demoMode ? "Switch to Live Device" : "Switch to Demo Mode";
+      demoControls.classList.toggle("visible", demoMode);
+      simAutoBtn.textContent = `Auto Cycle: ${demoAuto ? "ON" : "OFF"}`;
+    }
+
+    async function loadInitialCsv() {
+      try {
+        const res = await fetch("./cleanspace_log.csv", { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const text = await res.text();
+        const lines = text.trim().split(/\r?\n/);
+        for (let i = 1; i < lines.length; i++) {
+          const parts = lines[i].split(",");
+          if (parts.length >= 3) {
+            logRows.push({
+              date: parts[0].trim(),
+              time: parts[1].trim(),
+              state: parts[2].trim()
+            });
+          }
+        }
+        renderLogTable();
+      } catch (err) {
+        logBody.innerHTML = '<tr><td colspan="3" style="color: #64748b;">Could not load cleanspace_log.csv.</td></tr>';
+      }
+    }
+
+    async function pollOnce() {
+      if (demoMode) {
+        if (demoAuto) {
+          demoTick++;
+          if (demoTick % 8 === 1) {
+            demoOccupied = !demoOccupied;
+            demoMotion = demoOccupied;
+          } else if (demoOccupied && demoTick % 3 === 0) {
+            demoMotion = !demoMotion;
+          }
+        }
+        showStatus(demoOccupied, demoMotion);
+        return;
+      }
+
+      if (window.location.protocol === "https:" && endpointUrl.startsWith("http://")) {
+        showOffline("Browser blocked HTTP sensor fetch from HTTPS page — click Switch to Demo Mode.");
+        return;
+      }
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 2000);
+      try {
+        const response = await fetch(endpointUrl, { signal: controller.signal, cache: "no-store" });
+        const body = await response.text();
+        let occupied = body.includes('"occupied":true');
+        let motion = body.includes('"motion":1');
+        try {
+          const parsed = JSON.parse(body);
+          if (typeof parsed.occupied === "boolean") occupied = parsed.occupied;
+          if (parsed.motion !== undefined) motion = parsed.motion === 1 || parsed.motion === true;
+        } catch (_) {
+          // Fallback to substring check matching CleanSpaceDashboard.java
+        }
+        showStatus(occupied, motion);
+      } catch (err) {
+        showOffline("Device unreachable at " + endpointUrl + " — click Switch to Demo Mode to preview.");
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    saveEndpointBtn.addEventListener("click", () => {
+      const val = endpointInput.value.trim();
+      if (!val) return;
+      endpointUrl = val;
+      localStorage.setItem("cleanspace_endpoint", endpointUrl);
+      demoMode = false;
+      updateModeUI();
+      pollOnce();
+    });
+
+    toggleModeBtn.addEventListener("click", () => {
+      demoMode = !demoMode;
+      demoTick = 0;
+      if (demoMode) {
+        demoOccupied = true;
+        demoMotion = true;
+      }
+      updateModeUI();
+      pollOnce();
+    });
+
+    simOccupiedBtn.addEventListener("click", () => {
+      demoAuto = false;
+      demoOccupied = true;
+      demoMotion = true;
+      updateModeUI();
+      showStatus(demoOccupied, demoMotion);
+    });
+
+    simEmptyBtn.addEventListener("click", () => {
+      demoAuto = false;
+      demoOccupied = false;
+      demoMotion = false;
+      updateModeUI();
+      showStatus(demoOccupied, demoMotion);
+    });
+
+    simMotionBtn.addEventListener("click", () => {
+      demoAuto = false;
+      demoMotion = !demoMotion;
+      updateModeUI();
+      showStatus(demoOccupied, demoMotion);
+    });
+
+    simAutoBtn.addEventListener("click", () => {
+      demoAuto = !demoAuto;
+      updateModeUI();
+    });
+
+    downloadCsvBtn.addEventListener("click", () => {
+      const header = "date,time,state\n";
+      const csv = header + logRows.map((r) => `${r.date},${r.time},${r.state}`).join("\n") + "\n";
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "cleanspace_log.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    updateModeUI();
+    loadInitialCsv();
+    pollOnce();
+    setInterval(pollOnce, 1000);
+  </script>
+</body>
+</html>
